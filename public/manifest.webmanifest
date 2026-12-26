@@ -1,0 +1,23 @@
+{
+  "name": "Nimzara Admin",
+  "short_name": "Nimzara",
+  "description": "Nimzara Photography & Studio Admin Panel",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/admin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
