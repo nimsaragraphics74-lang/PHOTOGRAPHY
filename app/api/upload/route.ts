@@ -24,7 +24,7 @@ const EXT_TO_MIME: Record<string, string> = {
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
 // 3 MB walata wada loku reels epa nam meka 3 * 1024 * 1024 karanna
-const MAX_VIDEO_BYTES = 95 * 1024 * 1024; // 95 MB
+const MAX_VIDEO_BYTES = 96 * 1000 * 1000; // 96 MB (decimal), with room under Cloudflare's 100 MB request limit
 
 function resolveContentType(file: File): string | null {
   const declared = (file.type || '').toLowerCase().trim();
@@ -69,11 +69,11 @@ export async function POST(req: Request) {
   const isVideo = VIDEO_MIME_TYPES.has(contentType);
   const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
   if (entry.size > maxBytes) {
-    const sizeMb = (entry.size / (1024 * 1024)).toFixed(1);
-    const limitMb = Math.round(maxBytes / (1024 * 1024));
+    const sizeMb = (entry.size / (isVideo ? 1000 * 1000 : 1024 * 1024)).toFixed(1);
+    const limitLabel = isVideo ? '96 MB' : '8 MB';
     return new Response(
       isVideo
-        ? `Reel video is ${sizeMb} MB. Please upload a video under ${limitMb} MB.`
+        ? `Reel video is ${sizeMb} MB. Please upload a video under ${limitLabel}.`
         : `Photo is ${sizeMb} MB. Please upload an image under ${limitMb} MB.`,
       { status: 400 },
     );
