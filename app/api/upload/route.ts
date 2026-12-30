@@ -23,7 +23,8 @@ const EXT_TO_MIME: Record<string, string> = {
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
-const MAX_VIDEO_BYTES = 95 * 1024 * 1024; // 95 MB (safe Cloudflare Worker body limit)
+// 3 MB walata wada loku reels epa nam meka 3 * 1024 * 1024 karanna
+const MAX_VIDEO_BYTES = 95 * 1024 * 1024; // 95 MB
 
 function resolveContentType(file: File): string | null {
   const declared = (file.type || '').toLowerCase().trim();
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
     formData = await req.formData();
   } catch {
     return new Response(
-      'Upload failed (file may exceed the 95 MB server limit). Try compressing the video to 1080p MP4 under 95 MB.',
+      'Upload failed. Please try a smaller MP4 video.',
       { status: 413 },
     );
   }
@@ -69,10 +70,11 @@ export async function POST(req: Request) {
   const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
   if (entry.size > maxBytes) {
     const sizeMb = (entry.size / (1024 * 1024)).toFixed(1);
+    const limitMb = Math.round(maxBytes / (1024 * 1024));
     return new Response(
       isVideo
-        ? `Reel video is ${sizeMb} MB. Please upload a video under 95 MB (export at 1080p MP4).`
-        : `Photo is ${sizeMb} MB. Please upload an image under 8 MB.`,
+        ? `Reel video is ${sizeMb} MB. Please upload a video under ${limitMb} MB.`
+        : `Photo is ${sizeMb} MB. Please upload an image under ${limitMb} MB.`,
       { status: 400 },
     );
   }
@@ -82,7 +84,9 @@ export async function POST(req: Request) {
   }
 
   const key = crypto.randomUUID();
-  await env.BUCKET.put(key, entry, {
+  const buffer = await entry.arrayBuffer();
+
+  await env.BUCKET.put(key, buffer, {
     httpMetadata: { contentType },
   });
 
