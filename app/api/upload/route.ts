@@ -2,7 +2,13 @@ import { env } from 'cloudflare:workers';
 import { getAdmin } from '../../admin-auth';
 
 const IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+const VIDEO_MIME_TYPES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/x-m4v',
+  'video/3gpp',
+]);
 
 const EXT_TO_MIME: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -13,15 +19,16 @@ const EXT_TO_MIME: Record<string, string> = {
   m4v: 'video/mp4',
   webm: 'video/webm',
   mov: 'video/quicktime',
+  '3gp': 'video/3gpp',
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
+const MAX_VIDEO_BYTES = 95 * 1024 * 1024; // 95 MB (safe Cloudflare Worker body limit)
 
 function resolveContentType(file: File): string | null {
   const declared = (file.type || '').toLowerCase().trim();
   if (IMAGE_MIME_TYPES.has(declared) || VIDEO_MIME_TYPES.has(declared)) {
-    return declared;
+    return declared === 'video/x-m4v' ? 'video/mp4' : declared;
   }
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
   return EXT_TO_MIME[ext] || null;
@@ -39,7 +46,10 @@ export async function POST(req: Request) {
   try {
     formData = await req.formData();
   } catch {
-    return new Response('Invalid upload payload', { status: 400 });
+    return new Response(
+      'Upload failed (file may exceed the 95 MB server limit). Try compressing the video to 1080p MP4 under 95 MB.',
+      { status: 413 },
+    );
   }
 
   const entry = formData.get('file');
@@ -50,7 +60,7 @@ export async function POST(req: Request) {
   const contentType = resolveContentType(entry);
   if (!contentType) {
     return new Response(
-      'Unsupported file format. Use MP4, MOV, or WebM for reels, or JPG, PNG, WebP for photos.',
+      'Unsupported file format. Use MP4, MOV, M4V, or WebM for reels, or JPG, PNG, WebP for photos.',
       { status: 400 },
     );
   }
@@ -58,10 +68,11 @@ export async function POST(req: Request) {
   const isVideo = VIDEO_MIME_TYPES.has(contentType);
   const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
   if (entry.size > maxBytes) {
+    const sizeMb = (entry.size / (1024 * 1024)).toFixed(1);
     return new Response(
       isVideo
-        ? 'Reel video is too large. Please upload a video under 50 MB.'
-        : 'Photo is too large. Please upload an image under 8 MB.',
+        ? `Reel video is ${sizeMb} MB. Please upload a video under 95 MB (export at 1080p MP4).`
+        : `Photo is ${sizeMb} MB. Please upload an image under 8 MB.`,
       { status: 400 },
     );
   }
@@ -71,7 +82,7 @@ export async function POST(req: Request) {
   }
 
   const key = crypto.randomUUID();
-  await env.BUCKET.put(key, await entry.arrayBuffer(), {
+  await env.BUCKET.put(key, entry, {
     httpMetadata: { contentType },
   });
 

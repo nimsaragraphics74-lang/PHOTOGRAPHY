@@ -53,8 +53,19 @@ export default function Admin() {
   }
 
   async function upload(file: File, kind: 'photo' | 'reel' = 'photo') {
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    if (kind === 'reel' && file.size > 95 * 1024 * 1024) {
+      setStatus(
+        `Video eka ${sizeMb} MB (limit eka 95 MB). 1080p MP4 walata export karala aye upload karanna.`,
+      );
+      return;
+    }
     setBusy(true);
-    setStatus(kind === 'reel' ? `Uploading reel "${file.name}"…` : 'Uploading photo…');
+    setStatus(
+      kind === 'reel'
+        ? `Uploading reel "${file.name}" (${sizeMb} MB)… Please wait.`
+        : `Uploading photo (${sizeMb} MB)…`,
+    );
     try {
       const data = new FormData();
       data.append('file', file);
@@ -183,17 +194,17 @@ export default function Admin() {
             <div>
               <h2>Reels videos ({(d.reels || []).length})</h2>
               <p>
-                MP4, MOV (iPhone), or WebM · Maximum 50 MB per video. Newly uploaded reels publish
-                automatically.
+                MP4, MOV (iPhone), M4V, or WebM · Any duration (0:30, 0:33, 1:00+) · Maximum 95 MB
+                per video. Newly uploaded reels publish automatically.
               </p>
             </div>
           </div>
 
           <label className="upload">
-            + Upload Reel Video (MP4 / MOV / WebM)
+            + Upload Reel Video (MP4 / MOV / WebM · up to 95 MB)
             <input
               type="file"
-              accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm"
+              accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/3gpp,.mp4,.mov,.m4v,.webm,.3gp"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
