@@ -1,3 +1,83 @@
-import {env} from 'cloudflare:workers';
-import {getAdmin} from '../../admin-auth';
-export async function POST(req:Request){if(!await getAdmin())return new Response('Unauthorized',{status:401});if(req.headers.get('origin')!==new URL(req.url).origin)return new Response('Forbidden',{status:403});const f=(await req.formData()).get('file') as File;if(!f||!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8*1024*1024)return new Response('Use JPG, PNG or WebP under 8 MB',{status:400});if(!env.BUCKET)return new Response('Storage unavailable',{status:503});const key=crypto.randomUUID();await env.BUCKET.put(key,await f.arrayBuffer(),{httpMetadata:{contentType:f.type}});return Response.json({url:'/media/'+key});}
+import { env } from 'cloudflare:workers';
+import { getAdmin } from '../../admin-auth';
+
+const IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+
+const EXT_TO_MIME: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+};
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
+
+function resolveContentType(file: File): string | null {
+  const declared = (file.type || '').toLowerCase().trim();
+  if (IMAGE_MIME_TYPES.has(declared) || VIDEO_MIME_TYPES.has(declared)) {
+    return declared;
+  }
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  return EXT_TO_MIME[ext] || null;
+}
+
+export async function POST(req: Request) {
+  if (!(await getAdmin())) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+  if (req.headers.get('origin') !== new URL(req.url).origin) {
+    return new Response('Forbidden', { status: 403 });
+  }
+
+  let formData: FormData;
+  try {
+    formData = await req.formData();
+  } catch {
+    return new Response('Invalid upload payload', { status: 400 });
+  }
+
+  const entry = formData.get('file');
+  if (!(entry instanceof File) || entry.size === 0) {
+    return new Response('Please select a valid photo or video file.', { status: 400 });
+  }
+
+  const contentType = resolveContentType(entry);
+  if (!contentType) {
+    return new Response(
+      'Unsupported file format. Use MP4, MOV, or WebM for reels, or JPG, PNG, WebP for photos.',
+      { status: 400 },
+    );
+  }
+
+  const isVideo = VIDEO_MIME_TYPES.has(contentType);
+  const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+  if (entry.size > maxBytes) {
+    return new Response(
+      isVideo
+        ? 'Reel video is too large. Please upload a video under 50 MB.'
+        : 'Photo is too large. Please upload an image under 8 MB.',
+      { status: 400 },
+    );
+  }
+
+  if (!env.BUCKET) {
+    return new Response('Storage unavailable', { status: 503 });
+  }
+
+  const key = crypto.randomUUID();
+  await env.BUCKET.put(key, await entry.arrayBuffer(), {
+    httpMetadata: { contentType },
+  });
+
+  return Response.json({
+    url: '/media/' + key,
+    contentType,
+    size: entry.size,
+  });
+}
