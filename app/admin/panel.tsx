@@ -383,7 +383,12 @@ export default function Admin() {
               onChange={(e) => setD({ ...d, newYearPopupEnabled: e.target.checked })} />
             Show New Year 2027 popup
           </label>
-          <small>Untick this option and click SAVE CHANGES to remove the popup from the website.</small>
+          <button type="button" disabled={busy || !ready || !d.newYearPopupEnabled}
+            onClick={async () => {
+              if (!window.confirm('Remove the New Year greeting from the website? You can enable it again later.')) return;
+              await persistContent({ ...d, newYearPopupEnabled: false }, 'New Year popup removed from the website.');
+            }}>Delete popup</button>
+          <small>Use Delete popup to hide it immediately, or change the toggle and click SAVE CHANGES. You can enable it again later.</small>
         </section>
         <section className="editor">
           <h2>Studio details</h2>
