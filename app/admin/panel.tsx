@@ -375,6 +375,16 @@ export default function Admin() {
           ))}
         </section>
 
+        <section className="editor newyear-admin">
+          <h2>New Year 2027 popup</h2>
+          <p>Show or remove the New Year greeting popup on your public website.</p>
+          <label className="newyear-toggle">
+            <input type="checkbox" checked={d.newYearPopupEnabled}
+              onChange={(e) => setD({ ...d, newYearPopupEnabled: e.target.checked })} />
+            Show New Year 2027 popup
+          </label>
+          <small>Untick this option and click SAVE CHANGES to remove the popup from the website.</small>
+        </section>
         <section className="editor">
           <h2>Studio details</h2>
           {(['name', 'tagline', 'phone', 'intro', 'about'] as const).map((k) => (
