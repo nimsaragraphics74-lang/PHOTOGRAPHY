@@ -28,6 +28,7 @@ export interface Content {
   packages: PackageItem[];
   gallery: GalleryItem[];
   reels: ReelItem[];
+  newYearPopupEnabled: boolean;
 }
 
 export const REEL_CATEGORIES = [
@@ -64,6 +65,7 @@ export const initial: Content = {
     { url: '/images/portrait.jpg', title: 'A moment of stillness', category: 'Portraits' },
   ],
   reels: [],
+  newYearPopupEnabled: true,
 };
 
 export function normalizeContent(raw: unknown): Content {
@@ -77,6 +79,7 @@ export function normalizeContent(raw: unknown): Content {
     about: typeof data.about === 'string' ? data.about : initial.about,
     packages: Array.isArray(data.packages) ? data.packages : initial.packages,
     gallery: Array.isArray(data.gallery) ? data.gallery : initial.gallery,
+    newYearPopupEnabled: typeof data.newYearPopupEnabled === 'boolean' ? data.newYearPopupEnabled : true,
     reels: Array.isArray(data.reels)
       ? data.reels
           .filter(
