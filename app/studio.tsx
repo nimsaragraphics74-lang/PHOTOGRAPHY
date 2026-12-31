@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Content, initial, normalizeContent } from './data';
+import NewYearPopup from './new-year-popup';
 
 const faqs = [
   [
@@ -109,6 +110,7 @@ export default function Studio() {
   return (
     <>
       <div className="ambient" aria-hidden="true" />
+      {d.newYearPopupEnabled && <NewYearPopup />}
       <header>
         <a className="brand" href="#home">
           <span className="brand-icon">◎</span>
